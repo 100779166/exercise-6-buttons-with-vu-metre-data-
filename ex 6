@@ -1,0 +1,103 @@
+import oscP5.*;             
+import netP5.*;              
+
+wigBtn[] buttons = new wigBtn[8];
+int numtracks = 8; //edited from numtracks=35 from vu data                              
+
+float[] vuL = new float[100]; //could replace with new float[numtracks+1]which means there are 8 tracks+1 as 0 is the master channel
+float[] vuR = new float[100]; //the same for the right channel
+
+OscP5 oscP5;
+NetAddress Reaper;
+
+void setup() {
+size(400, 200);
+frameRate(25);
+oscP5 = new OscP5(this, 9000);
+Reaper = new NetAddress("127.0.0.1", 8000);
+smooth();
+for (int i = 0; i < buttons.length; i++) {
+buttons[i] = new wigBtn(20 + i * 40, 20, 30);   //parameters from ex 5
+}
+//additional OscMessage info added into the void setup, code taken info in void sendOSC in the vu metre code
+OscMessage myMessage = new OscMessage(numtracks);
+myMessage.add(numtracks);   
+oscP5.send(myMessage,Reaper);
+}
+
+void draw(){
+background(0);
+for (int i=0;i<buttons.length;i++){  // i<numtracks in vu metre data 
+float level = (vuL[i + 1] + vuR[i + 1]) / 2;  //dividing the track levels(stereo) by two gives the average of the two levels right and left for each fader channel
+buttons[i].draw(level);  //level is the added draw () parameter seen in ex 5
+}
+}
+void mousePressed(){   //mousepressed code from ex 5
+for (int i = 0; i<buttons.length;i++){
+if (buttons[i].togglebtn()){
+  
+OscMessage myMessage = new OscMessage("/track/" + (i + 1) + "/solo");
+if (buttons[i].btnon)
+myMessage.add(1.0);
+else
+myMessage.add(0.0);
+oscP5.send(myMessage, Reaper);
+  }
+ }
+}
+//code from vu metre
+String addr;
+void oscEvent(OscMessage theOscMessage){
+addr = theOscMessage.addrPattern();
+float oscfl = 0.0;                  //we're after a float type number, if it is one, grab it
+if(theOscMessage.checkTypetag("f"))
+oscfl = theOscMessage.get(0).floatValue();
+else                               //if it isn't, print the address in console
+println(addr);
+String[] adarray = split(addr, "/");
+int trnum = 0;
+if (adarray.length > 1 && adarray[1].equals("track")){          //ALWAYS check length of array to check that there is                                                               //something to compare.  Exception caused otherwise.  
+if (adarray.length > 2)
+trnum = int(adarray[2]);
+if (adarray.length > 3 && adarray[3].equals("vu")){
+if (adarray.length > 4 && adarray[4].equals("L")){
+vuL[trnum] = oscfl;
+}
+else if (adarray.length > 4 && adarray[4].equals("R")){
+vuR[trnum] = theOscMessage.get(0).floatValue();
+ }
+}  
+ //taken out master track data here just using 8 buttons
+ // solo information from better button without int trnum=0 as this is stated as 2 above 
+if (adarray.length > 3 && adarray[1].equals("track") && adarray[3].equals("solo")){      
+buttons[trnum-1].confirmedstate = boolean(int(theOscMessage.get(0).floatValue()));   
+  }
+ }
+}
+class wigBtn {
+int x, y, size; //not using color onc,offc 
+boolean btnon;
+boolean confirmedstate;
+
+wigBtn(int _x, int _y, int _size) {
+x = _x;
+y = _y;
+size = _size;
+btnon = false;
+confirmedstate=false;
+}
+void draw(float level) {   //button parameters with grey outline
+stroke(100);                    
+fill(constrain(level,0,1) * 255);  //min:0x0=0(black),0.5x100=(grey),max:1x255=255(white)                                    
+//constrain sets a minimum value and a maximum value for the vu levels
+
+rect(x, y, size, size);            //fill used to paint the rect 
+}
+boolean togglebtn() {
+if (mouseX > x && mouseX < x + size && mouseY > y && mouseY < y + size){  //no mousePressed called
+btnon = !btnon;
+return true;
+}
+return false;
+ }
+}
